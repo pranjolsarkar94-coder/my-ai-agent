@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI OTG Agent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="bg-slate-950 text-white flex flex-col h-screen overflow-hidden font-sans">
+
+    <header class="p-4 bg-slate-900 border-b border-slate-800 flex justify-between items-center shadow-lg">
+        <h1 class="text-xl font-bold text-cyan-400">Smart Agent</h1>
+        <button onclick="connectOTG()" id="otg-btn" class="bg-cyan-600 hover:bg-cyan-700 text-[10px] px-3 py-1 rounded-full font-bold transition-all">
+            OTG CONNECT
+        </button>
+    </header>
+
+    <div id="chat-box" class="flex-1 overflow-y-auto p-4 space-y-4">
+        <div class="bg-slate-800/50 p-3 rounded-2xl rounded-tl-none border border-slate-700 max-w-[85%] text-sm">
+            আমি রেডি! OTG লাগিয়ে কমান্ড দিন। আমি সরাসরি বোর্ডে কোড পাঠাতে পারবো।
+        </div>
+    </div>
+
+    <footer class="p-4 bg-slate-900 border-t border-slate-800 shadow-2xl">
+        <div class="flex items-center gap-3">
+            <button id="mic-btn" onclick="startVoiceAI()" class="bg-red-500 w-12 h-12 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-all shadow-lg shadow-red-500/20">
+                <i class="fa-solid fa-microphone text-white"></i>
+            </button>
+            <input type="text" id="user-input" placeholder="কমান্ড লিখুন..." 
+                class="flex-1 bg-slate-800 border border-slate-700 rounded-2xl p-3 focus:outline-none focus:ring-2 focus:ring-cyan-500 text-sm">
+            <button onclick="sendToAI()" class="bg-cyan-600 w-12 h-12 rounded-full flex items-center justify-center hover:bg-cyan-700 transition-all">
+                <i class="fa-solid fa-paper-plane text-white"></i>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        const GEMINI_API_KEY = "AIzaSyATtk36rO4nW9Gppp-tuDgBHkNSYzl9YlU";
+        
+        // ১. OTG কানেকশন (WebUSB)
+        async function connectOTG() {
+            try {
+                const device = await navigator.usb.requestDevice({ filters: [] });
+                document.getElementById('otg-btn').innerText = "CONNECTED ✅";
+                document.getElementById('otg-btn').classList.replace('bg-cyan-600', 'bg-green-600');
+                addMessage("বোর্ড কানেক্ট হয়েছে! এখন কোড আপলোড করতে পারবো।", "ai");
+            } catch (err) {
+                alert("OTG কানেক্ট করা সম্ভব হয়নি।");
+            }
+        }
+
+        // ২. ভয়েস এআই (Whisper স্টাইলে কাজ করবে)
+        function startVoiceAI() {
+            const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.lang = 'bn-BD';
+            recognition.onstart = () => document.getElementById('mic-btn').classList.add('animate-ping');
+            recognition.onresult = (e) => {
+                document.getElementById('user-input').value = e.results[0][0].transcript;
+                document.getElementById('mic-btn').classList.remove('animate-ping');
+                sendToAI();
+            };
+            recognition.start();
+        }
+
+        // ৩. জেমিনি এআই লজিক (শুধু কাজের কথা বলবে)
+        async function sendToAI() {
+            const inputField = document.getElementById('user-input');
+            const prompt = inputField.value;
+            if (!prompt) return;
+
+            addMessage(prompt, 'user');
+            inputField.value = '';
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${GEMINI_API_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `ইউজার কমান্ড: ${prompt}. তুমি শুধু প্রয়োজনীয় ডায়াগ্রাম (Mermaid syntax) এবং আরডুইনো কোড দিবে। কোনো ফালতু কথা বলবে না। সংক্ষেপে উত্তর দিবে।` }] }]
+                    })
+                });
+
+                const data = await response.json();
+                const aiResponse = data.candidates[0].content.parts[0].text;
+                addMessage(aiResponse, 'ai');
+            } catch (error) {
+                addMessage("সার্ভার সমস্যা! আবার চেষ্টা করুন।", 'ai');
+            }
+        }
+
+        function addMessage(text, sender) {
+            const chatBox = document.getElementById('chat-box');
+            const div = document.createElement('div');
+            div.className = sender === 'user' ? 'bg-cyan-900/30 p-3 rounded-2xl rounded-tr-none ml-auto max-w-[80%] text-sm border border-cyan-800' : 'bg-slate-800/50 p-3 rounded-2xl rounded-tl-none border border-slate-700 max-w-[85%] text-sm';
+            div.innerText = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    </script>
+</body>
+          </html>
+  
